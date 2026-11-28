@@ -1,0 +1,332 @@
+<!doctype html><html lang=zh-cn dir=ltr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta name=description content="本文介绍NJU LLM 课程 assignment0的解法。"><title>实现带 Importance 筛选的多头矩阵乘法</title><link rel=canonical href=https://blog.zwzhang.com/p/%E5%AE%9E%E7%8E%B0%E5%B8%A6-importance-%E7%AD%9B%E9%80%89%E7%9A%84%E5%A4%9A%E5%A4%B4%E7%9F%A9%E9%98%B5%E4%B9%98%E6%B3%95/><link rel=stylesheet href=/scss/style.min.6a692fd055deae459f2a9767f57f3855ba80cafd5041317f24f7360f6ca47cdf.css><meta property='og:title' content="实现带 Importance 筛选的多头矩阵乘法"><meta property='og:description' content="本文介绍NJU LLM 课程 assignment0的解法。"><meta property='og:url' content='https://blog.zwzhang.com/p/%E5%AE%9E%E7%8E%B0%E5%B8%A6-importance-%E7%AD%9B%E9%80%89%E7%9A%84%E5%A4%9A%E5%A4%B4%E7%9F%A9%E9%98%B5%E4%B9%98%E6%B3%95/'><meta property='og:site_name' content='酒中仙'><meta property='og:type' content='article'><meta property='article:section' content='Post'><meta property='article:tag' content='LLM'><meta property='article:tag' content='matmul'><meta property='article:tag' content='NJU'><meta property='article:published_time' content='2026-11-28T12:34:25+08:00'><meta property='article:modified_time' content='2026-11-28T12:34:25+08:00'><meta name=twitter:title content="实现带 Importance 筛选的多头矩阵乘法"><meta name=twitter:description content="本文介绍NJU LLM 课程 assignment0的解法。"><link rel="shortcut icon" href=/favicon.ico></head><body class=article-page><script>(function(){const e="StackColorScheme";localStorage.getItem(e)||localStorage.setItem(e,"auto")})()</script><script>(function(){const t="StackColorScheme",e=localStorage.getItem(t),n=window.matchMedia("(prefers-color-scheme: dark)").matches===!0;e=="dark"||e==="auto"&&n?document.documentElement.dataset.scheme="dark":document.documentElement.dataset.scheme="light"})()</script><div class="container main-container flex on-phone--column extended"><aside class="sidebar left-sidebar sticky"><button class="hamburger hamburger--spin" type=button id=toggle-menu aria-label=切换菜单>
+<span class=hamburger-box><span class=hamburger-inner></span></span></button><header><figure class=site-avatar><a href=/><img src=/img/avatar_hu_446bb777e4bcbb8a.jpg width=300 height=169 class=site-logo loading=lazy alt=Avatar>
+</a><span class=emoji>🍥</span></figure><div class=site-meta><h1 class=site-name><a href=/>酒中仙</a></h1><h2 class=site-description>仰天大笑出門去，我輩豈是蓬蒿人！</h2></div></header><ol class=menu-social><li><a href=https://github.com/Hanguangwu target=_blank title=GitHub rel=me><svg class="icon icon-tabler icon-tabler-brand-github" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6.0 00-1.3-3.2 4.2 4.2.0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3.0 00-6.2.0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2.0 00-.1 3.2A4.6 4.6.0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a></li></ol><ol class=menu id=main-menu><li><a href=/><svg class="icon icon-tabler icon-tabler-home" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><polyline points="5 12 3 12 12 3 21 12 19 12"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/><path d="M9 21v-6a2 2 0 012-2h2a2 2 0 012 2v6"/></svg>
+<span>主页</span></a></li><li><a href=/%E5%85%B3%E4%BA%8E/><svg class="icon icon-tabler icon-tabler-user" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 014-4h4a4 4 0 014 4v2"/></svg>
+<span>关于</span></a></li><li><a href=/archives/><svg class="icon icon-tabler icon-tabler-archive" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><rect x="3" y="4" width="18" height="4" rx="2"/><path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+<span>归档</span></a></li><li><a href=/search/><svg class="icon icon-tabler icon-tabler-search" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="10" cy="10" r="7"/><line x1="21" y1="21" x2="15" y2="15"/></svg>
+<span>搜索</span></a></li><li><a href=/%E5%8F%8B%E9%93%BE/><svg class="icon icon-tabler icon-tabler-link" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M10 14a3.5 3.5.0 005 0l4-4a3.5 3.5.0 00-5-5l-.5.5"/><path d="M14 10a3.5 3.5.0 00-5 0l-4 4a3.5 3.5.0 005 5l.5-.5"/></svg>
+<span>友链</span></a></li><li class=menu-bottom-section><ol class=menu><li id=i18n-switch><svg class="icon icon-tabler icon-tabler-language" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 5h7"/><path d="M9 3v2c0 4.418-2.239 8-5 8"/><path d="M5 9c-.003 2.144 2.952 3.908 6.7 4"/><path d="M12 20l4-9 4 9"/><path d="M19.1 18h-6.2"/></svg>
+<select name=language title=language onchange="window.location.href=this.selectedOptions[0].value"><option value=https://blog.zwzhang.com/en/>English</option><option value=https://blog.zwzhang.com/ selected>中文</option></select></li><li id=dark-mode-toggle><svg class="icon icon-tabler icon-tabler-toggle-left" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="8" cy="12" r="2"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg>
+<svg class="icon icon-tabler icon-tabler-toggle-right" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="16" cy="12" r="2"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg>
+<span>暗色模式</span></li></ol></li></ol></aside><aside class="sidebar right-sidebar sticky"><section class="widget archives"><div class=widget-icon><svg class="icon icon-tabler icon-tabler-hash" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><line x1="5" y1="9" x2="19" y2="9"/><line x1="5" y1="15" x2="19" y2="15"/><line x1="11" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="13" y2="20"/></svg></div><h2 class="widget-title section-title">目录</h2><div class=widget--toc><nav id=TableOfContents><ol><li><a href=#一需求原文梳理>一、需求原文梳理</a></li><li><a href=#二整体数据流>二、整体数据流</a></li><li><a href=#三完整可运行代码带详细注释>三、完整可运行代码（带详细注释）</a></li><li><a href=#四关键技术细节解析>四、关键技术细节解析</a><ol><li><a href=#41-mask-构建方式scatter-全局mask>4.1 Mask 构建方式：scatter 全局mask</a></li><li><a href=#42-多头矩阵乘法为什么用-einsum>4.2 多头矩阵乘法为什么用 einsum？</a></li><li><a href=#43-side-effect-规避作业重点考点>4.3 Side effect 规避（作业重点考点）</a></li><li><a href=#44-性能优化do3none-不走反向分支>4.4 性能优化：dO3=None 不走反向分支</a></li></ol></li><li><a href=#五踩坑复盘清单避坑>五、踩坑复盘清单（避坑）</a></li><li><a href=#六拓展思考>六、拓展思考</a></li><li><a href=#附录-作业要求>附录 作业要求</a><ol><li><a href=#task-1-matmul-with-importance-100-points>Task 1: MatMul with Importance (100 points)</a><ol><li><a href=#todo>TODO</a></li><li><a href=#explanation>Explanation</a></li><li><a href=#summary>Summary</a></li><li><a href=#notice>Notice</a></li><li><a href=#references>References</a></li></ol></li></ol></li></ol></nav></div></section></aside><main class="main full-width"><article class=main-article><header class=article-header><div class=article-details><header class=article-category><a href=/categories/ai/>AI
+</a><a href=/categories/%E7%BC%96%E7%A8%8B/>编程</a></header><div class=article-title-wrapper><h2 class=article-title><a href=/p/%E5%AE%9E%E7%8E%B0%E5%B8%A6-importance-%E7%AD%9B%E9%80%89%E7%9A%84%E5%A4%9A%E5%A4%B4%E7%9F%A9%E9%98%B5%E4%B9%98%E6%B3%95/>实现带 Importance 筛选的多头矩阵乘法</a></h2><h3 class=article-subtitle>本文介绍NJU LLM 课程 assignment0的解法。</h3></div><footer class=article-time><div><svg class="icon icon-tabler icon-tabler-calendar-time" width="56" height="56" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M11.795 21H5a2 2 0 01-2-2V7a2 2 0 012-2h12a2 2 0 012 2v4"/><circle cx="18" cy="18" r="4"/><path d="M15 3v4"/><path d="M7 3v4"/><path d="M3 11h16"/><path d="M18 16.496V18l1 1"/></svg>
+<time class=article-time--published>Nov 28, 2026</time></div><div><svg class="icon icon-tabler icon-tabler-clock" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+<time class=article-time--reading>阅读时长: 9 分钟</time></div></footer></div></header><section class=article-content><h1 id=实现带-importance-筛选的多头矩阵乘法top_k--top_p>实现带 Importance 筛选的多头矩阵乘法（top_k + top_p）</h1><blockquote><p>背景：这是一道大模型方向的作业题，核心是在之前多头 matmul 的基础上，引入 token 重要性概率，通过 <code>top_k</code>、<code>top_p</code> 筛选重要 token，只对选中的 token 做多头投影；同时支持传入上游梯度，反向计算输入、权重梯度，并且严格规避 PyTorch Autograd 的 side effect。 踩坑重点：<strong>不要把 top_p 自动理解成 nucleus 采样（累积概率），题目文档明确是单点概率阈值</strong>，这是绝大多数人卡测试用例的根源。</p></blockquote><h2 id=一需求原文梳理>一、需求原文梳理</h2><p>我们先把任务规范重新整理一遍，所有实现严格对齐这份定义，不额外脑补：</p><ol><li>基础：沿用之前的多头矩阵乘法逻辑<ul><li>输入 $A_1 \in \mathbb{R}^{b\times s\times h}$，权重 $W_1\in \mathbb{R}^{h\times e}$</li><li>$h$ 可以被 <code>num_heads(nh)</code> 整除，$hd = h / nh$</li><li>分头：$A_1 \rightarrow A_2[b,s,nh,hd],\ W_1\rightarrow W_2[nh,hd,e]$</li></ul></li><li>重要性概率张量 $P \in \mathbb{R}^{b\times s}$：每个元素代表同序列内该 token 的相对重要概率</li><li>筛选规则（取交集！）<ul><li><code>top_k</code>：每条序列只保留概率最高的 top_k 个 token；<code>None</code> 等价于 <code>top_k = s</code>（序列全长）</li><li><code>top_p</code>：保留概率值<strong>大于等于 top_p</strong> 的 token（单点阈值，不是nucleus累加概率！）</li><li>最终重要token = 同时满足「属于top_k候选」AND「P >= top_p」</li></ul></li><li>输出：把所有选中token压平，输出 $O_3 \in \mathbb{R}^{t\times nh\times e}$，$t$ 是全部batch选中token总数，<strong>不做padding</strong></li><li>梯度分支：<ul><li>可选传入上游梯度 <code>dO3</code>，形状和 $O_3$ 一致</li><li>传入：计算 <code>grad_input (dA1)</code>、<code>grad_weight (dW1)</code></li><li>不传入：直接返回两个None，不构建计算图，节省显存</li></ul></li><li>约束：不能修改原始输入张量的 <code>requires_grad</code>，防止 side effect，测试用例有该检查</li></ol><blockquote><p>⚠️ 经典踩坑点： 很多人做LLM采样做多了，看到 top_p 直接默认是 nucleus 采样（概率累加截断），和题目文字冲突，直接导致选中token数量、集合和参考真值不一致，测试失败。</p></blockquote><h2 id=二整体数据流>二、整体数据流</h2><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-fallback data-lang=fallback><span class=line><span class=cl>Input [b, s, h] + Weight [h, e] + Probs [b, s]
+</span></span><span class=line><span class=cl>        ↓
+</span></span><span class=line><span class=cl>构建全局bool mask：mask = (top_k集合) ∩ (probs &gt;= top_p)
+</span></span><span class=line><span class=cl>        ↓
+</span></span><span class=line><span class=cl>收集所有满足条件的 (batch_id, seq_pos_id)，gather 取出选中token
+</span></span><span class=line><span class=cl>        ↓
+</span></span><span class=line><span class=cl>Selected Input [t, h] → reshape 多头 [t, nh, hd]
+</span></span><span class=line><span class=cl>Weight reshape → [nh, hd, e]
+</span></span><span class=line><span class=cl>        ↓
+</span></span><span class=line><span class=cl>Einsum 多头矩阵乘法：&#34;tnh,nhe-&gt;tne&#34;
+</span></span><span class=line><span class=cl>        ↓
+</span></span><span class=line><span class=cl>Output [t, nh, e]
+</span></span><span class=line><span class=cl>        ↓
+</span></span><span class=line><span class=cl>可选：grad_output 上游梯度 → Autograd 反向得到 grad_input / grad_weight
+</span></span></code></pre></td></tr></table></div></div><h2 id=三完整可运行代码带详细注释>三、完整可运行代码（带详细注释）</h2><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>  1
+</span><span class=lnt>  2
+</span><span class=lnt>  3
+</span><span class=lnt>  4
+</span><span class=lnt>  5
+</span><span class=lnt>  6
+</span><span class=lnt>  7
+</span><span class=lnt>  8
+</span><span class=lnt>  9
+</span><span class=lnt> 10
+</span><span class=lnt> 11
+</span><span class=lnt> 12
+</span><span class=lnt> 13
+</span><span class=lnt> 14
+</span><span class=lnt> 15
+</span><span class=lnt> 16
+</span><span class=lnt> 17
+</span><span class=lnt> 18
+</span><span class=lnt> 19
+</span><span class=lnt> 20
+</span><span class=lnt> 21
+</span><span class=lnt> 22
+</span><span class=lnt> 23
+</span><span class=lnt> 24
+</span><span class=lnt> 25
+</span><span class=lnt> 26
+</span><span class=lnt> 27
+</span><span class=lnt> 28
+</span><span class=lnt> 29
+</span><span class=lnt> 30
+</span><span class=lnt> 31
+</span><span class=lnt> 32
+</span><span class=lnt> 33
+</span><span class=lnt> 34
+</span><span class=lnt> 35
+</span><span class=lnt> 36
+</span><span class=lnt> 37
+</span><span class=lnt> 38
+</span><span class=lnt> 39
+</span><span class=lnt> 40
+</span><span class=lnt> 41
+</span><span class=lnt> 42
+</span><span class=lnt> 43
+</span><span class=lnt> 44
+</span><span class=lnt> 45
+</span><span class=lnt> 46
+</span><span class=lnt> 47
+</span><span class=lnt> 48
+</span><span class=lnt> 49
+</span><span class=lnt> 50
+</span><span class=lnt> 51
+</span><span class=lnt> 52
+</span><span class=lnt> 53
+</span><span class=lnt> 54
+</span><span class=lnt> 55
+</span><span class=lnt> 56
+</span><span class=lnt> 57
+</span><span class=lnt> 58
+</span><span class=lnt> 59
+</span><span class=lnt> 60
+</span><span class=lnt> 61
+</span><span class=lnt> 62
+</span><span class=lnt> 63
+</span><span class=lnt> 64
+</span><span class=lnt> 65
+</span><span class=lnt> 66
+</span><span class=lnt> 67
+</span><span class=lnt> 68
+</span><span class=lnt> 69
+</span><span class=lnt> 70
+</span><span class=lnt> 71
+</span><span class=lnt> 72
+</span><span class=lnt> 73
+</span><span class=lnt> 74
+</span><span class=lnt> 75
+</span><span class=lnt> 76
+</span><span class=lnt> 77
+</span><span class=lnt> 78
+</span><span class=lnt> 79
+</span><span class=lnt> 80
+</span><span class=lnt> 81
+</span><span class=lnt> 82
+</span><span class=lnt> 83
+</span><span class=lnt> 84
+</span><span class=lnt> 85
+</span><span class=lnt> 86
+</span><span class=lnt> 87
+</span><span class=lnt> 88
+</span><span class=lnt> 89
+</span><span class=lnt> 90
+</span><span class=lnt> 91
+</span><span class=lnt> 92
+</span><span class=lnt> 93
+</span><span class=lnt> 94
+</span><span class=lnt> 95
+</span><span class=lnt> 96
+</span><span class=lnt> 97
+</span><span class=lnt> 98
+</span><span class=lnt> 99
+</span><span class=lnt>100
+</span><span class=lnt>101
+</span><span class=lnt>102
+</span><span class=lnt>103
+</span><span class=lnt>104
+</span><span class=lnt>105
+</span><span class=lnt>106
+</span><span class=lnt>107
+</span><span class=lnt>108
+</span><span class=lnt>109
+</span><span class=lnt>110
+</span><span class=lnt>111
+</span><span class=lnt>112
+</span><span class=lnt>113
+</span><span class=lnt>114
+</span><span class=lnt>115
+</span><span class=lnt>116
+</span><span class=lnt>117
+</span><span class=lnt>118
+</span><span class=lnt>119
+</span><span class=lnt>120
+</span><span class=lnt>121
+</span><span class=lnt>122
+</span><span class=lnt>123
+</span><span class=lnt>124
+</span><span class=lnt>125
+</span><span class=lnt>126
+</span><span class=lnt>127
+</span><span class=lnt>128
+</span><span class=lnt>129
+</span><span class=lnt>130
+</span><span class=lnt>131
+</span><span class=lnt>132
+</span><span class=lnt>133
+</span><span class=lnt>134
+</span><span class=lnt>135
+</span><span class=lnt>136
+</span><span class=lnt>137
+</span><span class=lnt>138
+</span><span class=lnt>139
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=kn>import</span> <span class=nn>torch</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>def</span> <span class=nf>matmul_with_importance</span><span class=p>(</span>
+</span></span><span class=line><span class=cl>        <span class=nb>input</span><span class=p>:</span> <span class=n>torch</span><span class=o>.</span><span class=n>Tensor</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>weight</span><span class=p>:</span> <span class=n>torch</span><span class=o>.</span><span class=n>Tensor</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>probs</span><span class=p>:</span> <span class=n>torch</span><span class=o>.</span><span class=n>Tensor</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>num_heads</span><span class=p>:</span> <span class=nb>int</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>top_p</span><span class=p>:</span> <span class=nb>float</span> <span class=o>=</span> <span class=mf>1.0</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>top_k</span><span class=p>:</span> <span class=nb>int</span> <span class=o>|</span> <span class=kc>None</span> <span class=o>=</span> <span class=kc>None</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>grad_output</span><span class=p>:</span> <span class=n>torch</span><span class=o>.</span><span class=n>Tensor</span> <span class=o>|</span> <span class=kc>None</span> <span class=o>=</span> <span class=kc>None</span>
+</span></span><span class=line><span class=cl><span class=p>)</span> <span class=o>-&gt;</span> <span class=nb>tuple</span><span class=p>[</span><span class=n>torch</span><span class=o>.</span><span class=n>Tensor</span><span class=p>,</span> <span class=n>torch</span><span class=o>.</span><span class=n>Tensor</span> <span class=o>|</span> <span class=kc>None</span><span class=p>,</span> <span class=n>torch</span><span class=o>.</span><span class=n>Tensor</span> <span class=o>|</span> <span class=kc>None</span><span class=p>]:</span>
+</span></span><span class=line><span class=cl>    <span class=s2>&#34;&#34;&#34;  
+</span></span></span><span class=line><span class=cl><span class=s2>    带重要性筛选的多头矩阵乘法，严格遵循作业规范：top_k + 单点top_p取交集  
+</span></span></span><span class=line><span class=cl><span class=s2>    Args:        
+</span></span></span><span class=line><span class=cl><span class=s2>        input: 原始输入张量 A1, shape [b, s, h]        
+</span></span></span><span class=line><span class=cl><span class=s2>        weight: 权重张量 W1, shape [h, e]        
+</span></span></span><span class=line><span class=cl><span class=s2>        probs: 每个token的重要性概率P, shape [b, s]  
+</span></span></span><span class=line><span class=cl><span class=s2>        num_heads: 头数 nh，要求 h % num_heads == 0        
+</span></span></span><span class=line><span class=cl><span class=s2>        top_p: 单点概率阈值 [0,1]，保留 prob &gt;= top_p 的token  
+</span></span></span><span class=line><span class=cl><span class=s2>        top_k: 每条序列最多保留概率最高的top_k个token；None代表等于序列长度s  
+</span></span></span><span class=line><span class=cl><span class=s2>        grad_output: 上游梯度，Output的梯度，shape [t, nh, e]；不传则不计算梯度  
+</span></span></span><span class=line><span class=cl><span class=s2>    Returns:        
+</span></span></span><span class=line><span class=cl><span class=s2>        Output: 筛选后多头投影结果，shape [t, nh, e]，t = 所有batch选中token总数  
+</span></span></span><span class=line><span class=cl><span class=s2>        grad_input: input的梯度 [b,s,h]，grad_output为None时返回None  
+</span></span></span><span class=line><span class=cl><span class=s2>        grad_weight: weight的梯度 [h,e]，grad_output为None时返回None  
+</span></span></span><span class=line><span class=cl><span class=s2>    &#34;&#34;&#34;</span>
+</span></span><span class=line><span class=cl>    <span class=n>b</span><span class=p>,</span> <span class=n>s</span><span class=p>,</span> <span class=n>h</span> <span class=o>=</span> <span class=nb>input</span><span class=o>.</span><span class=n>shape</span>
+</span></span><span class=line><span class=cl>    <span class=n>h_w</span><span class=p>,</span> <span class=n>e</span> <span class=o>=</span> <span class=n>weight</span><span class=o>.</span><span class=n>shape</span>
+</span></span><span class=line><span class=cl>    <span class=c1># 合法性校验：输入隐藏维度和权重输入维度一致，隐藏维度可以被头数整除  </span>
+</span></span><span class=line><span class=cl>    <span class=k>assert</span> <span class=n>h</span> <span class=o>==</span> <span class=n>h_w</span><span class=p>,</span> <span class=s2>&#34;hidden size mismatch between input and weight&#34;</span>
+</span></span><span class=line><span class=cl>    <span class=k>assert</span> <span class=n>h</span> <span class=o>%</span> <span class=n>num_heads</span> <span class=o>==</span> <span class=mi>0</span><span class=p>,</span> <span class=s2>&#34;hidden size must be divisible by num_heads&#34;</span>
+</span></span><span class=line><span class=cl>    <span class=n>hd</span> <span class=o>=</span> <span class=n>h</span> <span class=o>//</span> <span class=n>num_heads</span>  <span class=c1># 每个头的维度 head_dim  </span>
+</span></span><span class=line><span class=cl>    <span class=c1># ===================== Step1: 构建筛选mask（top_k ∩ probs &gt;= top_p）=====================    </span>
+</span></span><span class=line><span class=cl>    <span class=k>if</span> <span class=n>top_k</span> <span class=ow>is</span> <span class=kc>None</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>        <span class=n>top_k</span> <span class=o>=</span> <span class=n>s</span>
+</span></span><span class=line><span class=cl>    <span class=n>top_k</span> <span class=o>=</span> <span class=nb>min</span><span class=p>(</span><span class=n>top_k</span><span class=p>,</span> <span class=n>s</span><span class=p>)</span>  <span class=c1># 防止传入超过序列长度的top_k  </span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=c1># 1. 取出每个序列概率最高top_k个token的索引  </span>
+</span></span><span class=line><span class=cl>    <span class=n>_</span><span class=p>,</span> <span class=n>topk_idx</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>topk</span><span class=p>(</span><span class=n>probs</span><span class=p>,</span> <span class=n>k</span><span class=o>=</span><span class=n>top_k</span><span class=p>,</span> <span class=n>dim</span><span class=o>=</span><span class=mi>1</span><span class=p>)</span>  <span class=c1># [b, top_k]  </span>
+</span></span><span class=line><span class=cl>    <span class=c1># 2. 构建全局bool mask：标记哪些位置属于top_k集合（scatter回原[b,s]空间）  </span>
+</span></span><span class=line><span class=cl>    <span class=n>mask_topk</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>zeros_like</span><span class=p>(</span><span class=n>probs</span><span class=p>,</span> <span class=n>dtype</span><span class=o>=</span><span class=n>torch</span><span class=o>.</span><span class=n>bool</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=n>mask_topk</span><span class=o>.</span><span class=n>scatter_</span><span class=p>(</span><span class=n>dim</span><span class=o>=</span><span class=mi>1</span><span class=p>,</span> <span class=n>index</span><span class=o>=</span><span class=n>topk_idx</span><span class=p>,</span> <span class=n>value</span><span class=o>=</span><span class=kc>True</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=c1># 3. 单点top_p阈值mask：概率大于等于top_p  </span>
+</span></span><span class=line><span class=cl>    <span class=n>mask_topp</span> <span class=o>=</span> <span class=n>probs</span> <span class=o>&gt;=</span> <span class=n>top_p</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=c1># 4. 最终mask：两个条件取交集，同时满足才是重要token [b, s]  </span>
+</span></span><span class=line><span class=cl>    <span class=n>mask</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>logical_and</span><span class=p>(</span><span class=n>mask_topk</span><span class=p>,</span> <span class=n>mask_topp</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=c1># ===================== Step2: 收集所有有效token坐标，gather取值 =====================    </span>
+</span></span><span class=line><span class=cl>    <span class=c1># 生成batch坐标矩阵，展开后取出mask为True的位置  </span>
+</span></span><span class=line><span class=cl>    <span class=n>batch_ids</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>arange</span><span class=p>(</span><span class=n>b</span><span class=p>,</span> <span class=n>device</span><span class=o>=</span><span class=n>probs</span><span class=o>.</span><span class=n>device</span><span class=p>,</span> <span class=n>dtype</span><span class=o>=</span><span class=n>torch</span><span class=o>.</span><span class=n>long</span><span class=p>)[:,</span> <span class=kc>None</span><span class=p>]</span><span class=o>.</span><span class=n>expand</span><span class=p>(</span><span class=o>-</span><span class=mi>1</span><span class=p>,</span> <span class=n>s</span><span class=p>)[</span><span class=n>mask</span><span class=p>]</span>
+</span></span><span class=line><span class=cl>    <span class=c1># 生成序列位置坐标矩阵，展开后取出mask为True的位置  </span>
+</span></span><span class=line><span class=cl>    <span class=n>seq_pos_ids</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>arange</span><span class=p>(</span><span class=n>s</span><span class=p>,</span> <span class=n>device</span><span class=o>=</span><span class=n>probs</span><span class=o>.</span><span class=n>device</span><span class=p>,</span> <span class=n>dtype</span><span class=o>=</span><span class=n>torch</span><span class=o>.</span><span class=n>long</span><span class=p>)[</span><span class=kc>None</span><span class=p>,</span> <span class=p>:]</span><span class=o>.</span><span class=n>expand</span><span class=p>(</span><span class=n>b</span><span class=p>,</span> <span class=o>-</span><span class=mi>1</span><span class=p>)[</span><span class=n>mask</span><span class=p>]</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=c1># 按坐标取出选中的token，得到 [t, h]    </span>
+</span></span><span class=line><span class=cl>    <span class=n>input_selected</span> <span class=o>=</span> <span class=nb>input</span><span class=p>[</span><span class=n>batch_ids</span><span class=p>,</span> <span class=n>seq_pos_ids</span><span class=p>,</span> <span class=p>:]</span>  
+</span></span><span class=line><span class=cl>    <span class=n>t</span> <span class=o>=</span> <span class=n>input_selected</span><span class=o>.</span><span class=n>shape</span><span class=p>[</span><span class=mi>0</span><span class=p>]</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=c1># ===================== Step3: 多头矩阵乘法（Einsum实现，维度对齐安全） =====================    </span>
+</span></span><span class=line><span class=cl>    <span class=c1># 选中token分头：[t, h] -&gt; [t, nh, hd]  </span>
+</span></span><span class=line><span class=cl>    <span class=n>A_s2</span> <span class=o>=</span> <span class=n>input_selected</span><span class=o>.</span><span class=n>reshape</span><span class=p>(</span><span class=o>-</span><span class=mi>1</span><span class=p>,</span> <span class=n>num_heads</span><span class=p>,</span> <span class=n>hd</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=c1># 权重分头：[h, e] -&gt; [nh, hd, e]  </span>
+</span></span><span class=line><span class=cl>    <span class=n>W2</span> <span class=o>=</span> <span class=n>weight</span><span class=o>.</span><span class=n>reshape</span><span class=p>(</span><span class=n>num_heads</span><span class=p>,</span> <span class=n>hd</span><span class=p>,</span> <span class=n>e</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=c1># einsum签名解释：t=token总数，n=head，h=head_dim，e=输出维度  </span>
+</span></span><span class=line><span class=cl>    <span class=c1># 对同一个head n，收缩head_dim，输出 [t, n, e]    </span>
+</span></span><span class=line><span class=cl>    <span class=n>Output</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>einsum</span><span class=p>(</span><span class=s2>&#34;tnh,nhe-&gt;tne&#34;</span><span class=p>,</span> <span class=n>A_s2</span><span class=p>,</span> <span class=n>W2</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=c1># ===================== Step4: 梯度分支（grad_output=None直接返回，不构建计算图） =====================    </span>
+</span></span><span class=line><span class=cl>    <span class=k>if</span> <span class=n>grad_output</span> <span class=ow>is</span> <span class=kc>None</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>        <span class=k>return</span> <span class=n>Output</span><span class=p>,</span> <span class=kc>None</span><span class=p>,</span> <span class=kc>None</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>        <span class=c1># 梯度计算分支：使用detach+clone新建临时张量，避免修改原始张量requires_grad，规避side effect  </span>
+</span></span><span class=line><span class=cl>    <span class=k>with</span> <span class=n>torch</span><span class=o>.</span><span class=n>enable_grad</span><span class=p>():</span>
+</span></span><span class=line><span class=cl>        <span class=n>input_tmp</span> <span class=o>=</span> <span class=nb>input</span><span class=o>.</span><span class=n>detach</span><span class=p>()</span><span class=o>.</span><span class=n>clone</span><span class=p>()</span><span class=o>.</span><span class=n>requires_grad_</span><span class=p>(</span><span class=kc>True</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=n>weight_tmp</span> <span class=o>=</span> <span class=n>weight</span><span class=o>.</span><span class=n>detach</span><span class=p>()</span><span class=o>.</span><span class=n>clone</span><span class=p>()</span><span class=o>.</span><span class=n>requires_grad_</span><span class=p>(</span><span class=kc>True</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>        <span class=c1># 前向计算在临时副本上复现  </span>
+</span></span><span class=line><span class=cl>        <span class=n>input_selected_tmp</span> <span class=o>=</span> <span class=n>input_tmp</span><span class=p>[</span><span class=n>batch_ids</span><span class=p>,</span> <span class=n>seq_pos_ids</span><span class=p>,</span> <span class=p>:]</span>
+</span></span><span class=line><span class=cl>        <span class=n>A_s2_tmp</span> <span class=o>=</span> <span class=n>input_selected_tmp</span><span class=o>.</span><span class=n>reshape</span><span class=p>(</span><span class=o>-</span><span class=mi>1</span><span class=p>,</span> <span class=n>num_heads</span><span class=p>,</span> <span class=n>hd</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=n>W2_tmp</span> <span class=o>=</span> <span class=n>weight_tmp</span><span class=o>.</span><span class=n>reshape</span><span class=p>(</span><span class=n>num_heads</span><span class=p>,</span> <span class=n>hd</span><span class=p>,</span> <span class=n>e</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=n>Output_tmp</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>einsum</span><span class=p>(</span><span class=s2>&#34;tnh,nhe-&gt;tne&#34;</span><span class=p>,</span> <span class=n>A_s2_tmp</span><span class=p>,</span> <span class=n>W2_tmp</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>        <span class=c1># 反向传播，传入上游梯度grad_output  </span>
+</span></span><span class=line><span class=cl>        <span class=n>Output_tmp</span><span class=o>.</span><span class=n>backward</span><span class=p>(</span><span class=n>gradient</span><span class=o>=</span><span class=n>grad_output</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=n>grad_input</span> <span class=o>=</span> <span class=n>input_tmp</span><span class=o>.</span><span class=n>grad</span>
+</span></span><span class=line><span class=cl>        <span class=n>grad_weight</span> <span class=o>=</span> <span class=n>weight_tmp</span><span class=o>.</span><span class=n>grad</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=k>return</span> <span class=n>Output</span><span class=p>,</span> <span class=n>grad_input</span><span class=p>,</span> <span class=n>grad_weight</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># ---------------- 本地测试脚本 ----------------</span>
+</span></span><span class=line><span class=cl><span class=k>if</span> <span class=vm>__name__</span> <span class=o>==</span> <span class=s2>&#34;__main__&#34;</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>    <span class=n>device</span> <span class=o>=</span> <span class=s2>&#34;cuda&#34;</span> <span class=k>if</span> <span class=n>torch</span><span class=o>.</span><span class=n>cuda</span><span class=o>.</span><span class=n>is_available</span><span class=p>()</span> <span class=k>else</span> <span class=s2>&#34;cpu&#34;</span>
+</span></span><span class=line><span class=cl>    <span class=n>dtype</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>float32</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=c1># 测试超参，和case1对齐  </span>
+</span></span><span class=line><span class=cl>    <span class=n>b</span> <span class=o>=</span> <span class=mi>2</span>
+</span></span><span class=line><span class=cl>    <span class=n>s</span> <span class=o>=</span> <span class=mi>5</span>
+</span></span><span class=line><span class=cl>    <span class=n>h</span> <span class=o>=</span> <span class=mi>4</span>
+</span></span><span class=line><span class=cl>    <span class=n>nh</span> <span class=o>=</span> <span class=mi>2</span>
+</span></span><span class=line><span class=cl>    <span class=n>hd</span> <span class=o>=</span> <span class=n>h</span> <span class=o>//</span> <span class=n>nh</span>
+</span></span><span class=line><span class=cl>    <span class=n>e</span> <span class=o>=</span> <span class=mi>3</span>
+</span></span><span class=line><span class=cl>    <span class=n>top_p</span> <span class=o>=</span> <span class=mf>0.5</span>
+</span></span><span class=line><span class=cl>    <span class=n>top_k</span> <span class=o>=</span> <span class=mi>3</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=n>torch</span><span class=o>.</span><span class=n>manual_seed</span><span class=p>(</span><span class=mi>42</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=nb>input</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>randn</span><span class=p>(</span><span class=n>b</span><span class=p>,</span> <span class=n>s</span><span class=p>,</span> <span class=n>h</span><span class=p>,</span> <span class=n>device</span><span class=o>=</span><span class=n>device</span><span class=p>,</span> <span class=n>dtype</span><span class=o>=</span><span class=n>dtype</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=n>weight</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>randn</span><span class=p>(</span><span class=n>h</span><span class=p>,</span> <span class=n>e</span><span class=p>,</span> <span class=n>device</span><span class=o>=</span><span class=n>device</span><span class=p>,</span> <span class=n>dtype</span><span class=o>=</span><span class=n>dtype</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=n>probs</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>rand</span><span class=p>(</span><span class=n>b</span><span class=p>,</span> <span class=n>s</span><span class=p>,</span> <span class=n>device</span><span class=o>=</span><span class=n>device</span><span class=p>,</span> <span class=n>dtype</span><span class=o>=</span><span class=n>dtype</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=nb>print</span><span class=p>(</span><span class=s2>&#34;===== 前向测试（无梯度） =====&#34;</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=n>output</span><span class=p>,</span> <span class=n>grad_in</span><span class=p>,</span> <span class=n>grad_w</span> <span class=o>=</span> <span class=n>matmul_with_importance</span><span class=p>(</span>
+</span></span><span class=line><span class=cl>        <span class=nb>input</span><span class=o>=</span><span class=nb>input</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>weight</span><span class=o>=</span><span class=n>weight</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>probs</span><span class=o>=</span><span class=n>probs</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>num_heads</span><span class=o>=</span><span class=n>nh</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>top_p</span><span class=o>=</span><span class=n>top_p</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>top_k</span><span class=o>=</span><span class=n>top_k</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>grad_output</span><span class=o>=</span><span class=kc>None</span>
+</span></span><span class=line><span class=cl>    <span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=nb>print</span><span class=p>(</span><span class=sa>f</span><span class=s2>&#34;Output shape: </span><span class=si>{</span><span class=n>output</span><span class=o>.</span><span class=n>shape</span><span class=si>}</span><span class=s2>&#34;</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=nb>print</span><span class=p>(</span><span class=sa>f</span><span class=s2>&#34;grad_input is None: </span><span class=si>{</span><span class=n>grad_in</span> <span class=ow>is</span> <span class=kc>None</span><span class=si>}</span><span class=s2>, grad_weight is None: </span><span class=si>{</span><span class=n>grad_w</span> <span class=ow>is</span> <span class=kc>None</span><span class=si>}</span><span class=se>\n</span><span class=s2>&#34;</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=nb>print</span><span class=p>(</span><span class=s2>&#34;===== 梯度测试（传入grad_output） =====&#34;</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=n>t</span> <span class=o>=</span> <span class=n>output</span><span class=o>.</span><span class=n>shape</span><span class=p>[</span><span class=mi>0</span><span class=p>]</span>
+</span></span><span class=line><span class=cl>    <span class=n>grad_output</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>randn</span><span class=p>(</span><span class=n>t</span><span class=p>,</span> <span class=n>nh</span><span class=p>,</span> <span class=n>e</span><span class=p>,</span> <span class=n>device</span><span class=o>=</span><span class=n>device</span><span class=p>,</span> <span class=n>dtype</span><span class=o>=</span><span class=n>dtype</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=n>output2</span><span class=p>,</span> <span class=n>grad_in2</span><span class=p>,</span> <span class=n>grad_w2</span> <span class=o>=</span> <span class=n>matmul_with_importance</span><span class=p>(</span>
+</span></span><span class=line><span class=cl>        <span class=nb>input</span><span class=o>=</span><span class=nb>input</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>weight</span><span class=o>=</span><span class=n>weight</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>probs</span><span class=o>=</span><span class=n>probs</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>num_heads</span><span class=o>=</span><span class=n>nh</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>top_p</span><span class=o>=</span><span class=n>top_p</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>top_k</span><span class=o>=</span><span class=n>top_k</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>        <span class=n>grad_output</span><span class=o>=</span><span class=n>grad_output</span>
+</span></span><span class=line><span class=cl>    <span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=nb>print</span><span class=p>(</span><span class=sa>f</span><span class=s2>&#34;Output shape: </span><span class=si>{</span><span class=n>output2</span><span class=o>.</span><span class=n>shape</span><span class=si>}</span><span class=s2>&#34;</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=nb>print</span><span class=p>(</span><span class=sa>f</span><span class=s2>&#34;grad_input shape: </span><span class=si>{</span><span class=n>grad_in2</span><span class=o>.</span><span class=n>shape</span><span class=si>}</span><span class=s2>, grad_weight shape: </span><span class=si>{</span><span class=n>grad_w2</span><span class=o>.</span><span class=n>shape</span><span class=si>}</span><span class=s2>&#34;</span><span class=p>)</span>
+</span></span></code></pre></td></tr></table></div></div><h2 id=四关键技术细节解析>四、关键技术细节解析</h2><h3 id=41-mask-构建方式scatter-全局mask>4.1 Mask 构建方式：scatter 全局mask</h3><p>一开始我尝试直接在topk返回的局部索引上做mask筛选，很容易索引错乱。 更稳妥方案：</p><ol><li><code>torch.topk</code> 获取topk索引</li><li><code>scatter_</code> 在原始 <code>[b,s]</code> 的bool矩阵上标记True</li><li>和 <code>probs >= top_p</code> 的mask做逻辑与好处：坐标始终对齐原始序列，不会出现索引映射错误，也是测试用例稳定通过的关键。</li></ol><h3 id=42-多头矩阵乘法为什么用-einsum>4.2 多头矩阵乘法为什么用 einsum？</h3><p>一开始直接写 <code>torch.matmul(A_s2, W2)</code> 会报错： <code>A_s2 [t, nh, hd]</code>，<code>W2 [nh, hd, e]</code>，matmul会把<code>t</code>和<code>nh</code>都当成batch维度，要求维度匹配。 <code>einsum("tnh,nhe->tne")</code> 显式声明：<strong>同一个head维度n做配对收缩</strong>，语义清晰，不容易踩广播坑。 如果你不想用einsum，可以等价写成：</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=n>Output</span> <span class=o>=</span> <span class=n>torch</span><span class=o>.</span><span class=n>matmul</span><span class=p>(</span><span class=n>A_s2</span><span class=o>.</span><span class=n>unsqueeze</span><span class=p>(</span><span class=o>-</span><span class=mi>2</span><span class=p>),</span> <span class=n>W2</span><span class=o>.</span><span class=n>unsqueeze</span><span class=p>(</span><span class=mi>0</span><span class=p>))</span><span class=o>.</span><span class=n>squeeze</span><span class=p>(</span><span class=o>-</span><span class=mi>2</span><span class=p>)</span>
+</span></span></code></pre></td></tr></table></div></div><h3 id=43-side-effect-规避作业重点考点>4.3 Side effect 规避（作业重点考点）</h3><p>题目Notice明确提醒：测试输入张量本身不需要梯度，不能修改原tensor的<code>.requires_grad</code>。 ❌ 错误写法：<code>input.requires_grad_(True)</code>，直接修改外部张量，会被测试判定side effect。 ✅ 正确方案：<code>detach().clone()</code> 新建独立副本，只让副本开启梯度，计算完梯度直接返回副本的grad，原始张量完全不受影响。</p><h3 id=44-性能优化do3none-不走反向分支>4.4 性能优化：dO3=None 不走反向分支</h3><p>当不需要梯度时，完全跳过 <code>enable_grad</code>、反向计算，不构建计算图，节省显存与计算开销，符合题目要求。</p><h2 id=五踩坑复盘清单避坑>五、踩坑复盘清单（避坑）</h2><ol><li>❌ 坑1：top_p 当成 nucleus 累积概率采样 → 选中token集合错误，shape、数值全部不对</li><li>❌ 坑2：matmul 直接相乘，没有对齐head维度 → 维度不匹配RuntimeError</li><li>❌ 坑3：在topk局部数组上mask，没有scatter回原坐标 → 索引错乱，gather拿到错误token</li><li>❌ 坑4：直接修改输入tensor的requires_grad → 触发side effect，梯度测试失败</li><li>❌ 坑5：参数名和测试文件不匹配（A1/W1/P vs input/weight/probs）→ 关键字传参报错</li></ol><h2 id=六拓展思考>六、拓展思考</h2><p>这个结构可以直接迁移到稀疏注意力、检索增强、LLM动态token路由场景：只对高重要性token做投影/注意力计算，降低计算量。 和常规的top-p采样的区别：常规生成采样是<strong>概率归一后的词汇表分布</strong>，而本题是独立定义的token重要性分数，语义完全分开，这也是为什么题目特意强调“the probability of how important the corresponding element in A1 is relative to other elements within the same sequence”。</p><h2 id=附录-作业要求>附录 作业要求</h2><h3 id=task-1-matmul-with-importance-100-points>Task 1: MatMul with Importance (100 points)</h3><h4 id=todo>TODO</h4><p>You are required to implement a python function named <code>matmul_with_importance</code> in <code>src/functional.py</code> with pytorch.</p><h4 id=explanation>Explanation</h4><ul><li>According to its docstring, this function is to apply a special variant of matrix multiplication operation (denoted as <code>matmul</code>) of two tensors, where:<ul><li>the input tensor is a 3D tensor with the shape <code>[batch_size, seq_len, hidden_size]</code>, which represents <code>batch_size</code> of sequences, and each sequence has <code>seq_len</code> elements, where each element is a row-vector with dimension <code>hidden_size</code>. We denote the input tensor as <code>A1</code> with the shape <code>[b, s, h]</code>.</li><li>the weight tensor is a 2D tensor with the shape <code>[hidden_size, embed_size]</code>, which represents a projection matrix that projects any row vector from <code>hidden_size</code>-dim to <code>embed_size</code>-dim. We denote the weight tensor as <code>W1</code> with the shape <code>[h, e]</code>.</li></ul></li><li>The naive <code>matmul</code> is just to apply <code>O1[i] = A1[i] @ W1</code> for each <code>i</code>-th sequence in the batch to get output tensor denoted as <code>O1</code> with the shape <code>[b, s, e]</code>.</li><li>The multi-head variant of <code>matmul</code> involves splitting the <code>h</code> dimension of <code>A1</code> and <code>W1</code> into <code>num_heads</code> shards equally (<em>denoted as <code>nh</code>, provided as an argument</em>) and performing <code>matmul</code> on each pair of <code>A1</code> shard and <code>W1</code> shard individually. This transforms the input tensor into a 4D tensor, denoted as <code>A2</code> with the shape <code>[b, s, nh, hd]</code>, and accordingly transforms the weight tensor into a 3D tensor denoted as <code>W2</code> with the shape <code>[nh, hd, e]</code>. As a result, the output tensor becomes a 4D tensor as well, denoted as <code>O2</code> with the shape <code>[b, s, nh, e]</code>.</li><li>Building on the multi-head version of <code>matmul</code>, we introduce an importance probability tensor, denoted as <code>P</code>, with the shape <code>[b, s]</code>. Each element in <code>P</code> represents the probability of how important the corresponding element in <code>A1</code> is relative to other elements within the same sequence.</li><li>As a result, we aim to apply matmul only to the &ldquo;important&rdquo; elements in each sequence. The projected vectors of these important elements, totaling <code>total_important_seq_len</code> (<em>denoted as <code>t</code></em>), are then gathered into an output tensor, denoted as <code>O3</code> with the shape <code>[t, nh, e]</code>.</li><li>To precisely define what is considered &ldquo;important&rdquo;, we provide two optional arguments:<ul><li><code>top_p</code>: A float in the range <code>[0., 1.]</code>. Only elements with a probability <strong>equal to or higher</strong> than <code>top_p</code> are considered &ldquo;important&rdquo;. The default value is <code>1.0</code>.</li><li><code>top_k</code>: An integer in the range <code>[1, ..., seq_len]</code>. For each sequence in the batch, only the elements with the <code>top_k</code> highest probabilities are considered &ldquo;important&rdquo;. If <code>top_k</code> is not provided (default is <code>None</code>), it is treated as <code>top_k = seq_len</code>.</li></ul></li><li>Additionally, if the optional gradient of the output tensor (<em><code>grad_output</code>, denoted as <code>dO3</code> with the same shape as <code>O3</code></em>) is provided, we should also compute the gradients for the input tensor (<em><code>grad_input</code>, denoted as <code>dA1</code> with the same shape as <code>A1</code></em>) and the weight tensor (<em><code>grad_weight</code>, denoted as <code>dW1</code> with the same shape as <code>W1</code></em>). If <code>dO3</code> is not given, we return <code>None</code> for both <code>dA1</code> and <code>dW1</code>.</li></ul><h4 id=summary>Summary</h4><p>In summary, the core of the <code>matmul_with_importance</code> function is to compute and return a tuple of three (optional) tensors: either <code>(O3, dA1, dW1)</code> or <code>(O3, None, None)</code>, given as input two tensors <code>A1</code> and <code>W1</code> as <code>matmul</code> operators, an importance probability tensor <code>P</code> with <code>top_p</code> and <code>top_k</code> to control &ldquo;importance&rdquo;, an optional gradient tensor <code>dO3</code>, and an integer <code>num_heads</code> to split the <code>hidden_size</code>.</p><h4 id=notice>Notice</h4><ul><li>All given tensors are randomly initialized from the standard normal distribution <code>N(0, 1)</code> on the same device (either <code>cpu</code> or <code>cuda</code>), with the same data type (<code>float32</code>, <code>float16</code>, or <code>bfloat16</code>), and do <strong>NOT</strong> require gradients in any test cases.</li><li><code>top_p</code> and <code>top_k</code> are guaranteed to have valid values within their respective ranges in all test cases.</li><li><code>hidden_size</code> is guaranteed to be divisible by <code>num_heads</code> in all test cases.</li><li>If <code>grad_output</code> is not provided, avoid computing gradients to improve efficiency and save memory.</li><li>If <code>grad_output</code> is provided, you can compute gradients using pytorch’s autograd mechanism, but be cautious of potential <strong>side effects</strong>, which may be checked in the test cases.</li><li>There are so many ways to perform the <code>matmul</code> operation in pytorch, including <code>@</code>, <code>torch.matmul</code>, <code>torch.mm</code>, <code>torch.bmm</code>, and <code>torch.einsum</code>, among others. It is recommended that you experiment with different methods to implement the task and explore the differences between them.</li></ul><h4 id=references>References</h4><p><em>Hints: Here&rsquo;re some references which may be helpful to your task, or just deepen / broaden your knowledge to pytorch:</em></p><p><strong>!! Remember: it is a fundemental and essential capability to search, read, think and learn from the official English documentation for your answer, try NOT to rely too much on some biased and superficial blogs, e.g. CSDN !!</strong></p><ul><li><a class=link href=https://pytorch.org/docs/stable/index.html target=_blank rel=noopener>Pytorch Documentation</a></li><li><a class=link href=https://pytorch.org/docs/stable/autograd.html#module-torch.autograd target=_blank rel=noopener>Pytorch Autograd Mechanism</a></li><li><a class=link href=http://blog.ezyang.com/2019/05/pytorch-internals/ target=_blank rel=noopener>PyTorch Internals</a></li></ul></section><footer class=article-footer><section class=article-tags><a href=/tags/llm/>LLM</a>
+<a href=/tags/matmul/>Matmul</a>
+<a href=/tags/nju/>NJU</a></section><section class=article-copyright><svg class="icon icon-tabler icon-tabler-copyright" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="12" cy="12" r="9"/><path d="M14.5 9a3.5 4 0 100 6"/></svg>
+<span>Licensed under CC BY-NC-SA 4.0</span></section></footer></article><aside class=related-content--wrapper><h2 class=section-title>相关文章</h2><div class=related-content><div class="flex article-list--tile"><article><a href=/p/%E8%87%AA%E7%84%B6%E8%AF%AD%E8%A8%80%E6%A3%80%E6%B5%8B%E5%99%A8%E5%AE%8C%E5%85%A8%E6%8C%87%E5%8D%97%E4%BB%8E%E4%BC%A0%E7%BB%9F%E7%AC%AC%E4%B8%89%E6%96%B9%E5%BA%93%E5%88%B0ai%E6%96%B9%E6%A1%88%E7%9A%84%E9%80%89%E5%9E%8B%E4%B8%8E%E5%AE%9E%E8%B7%B5/><div class=article-details><h2 class=article-title>自然语言检测器完全指南：从传统第三方库到AI方案的选型与实践</h2></div></a></article><article><a href=/p/ai%E7%BC%96%E7%A8%8B%E4%B9%8Bskills%E6%95%99%E7%A8%8B/><div class=article-details><h2 class=article-title>AI编程之Skills教程</h2></div></a></article><article><a href=/p/%E5%9F%BA%E4%BA%8E%E4%BD%8E%E4%BB%A3%E7%A0%81%E5%B9%B3%E5%8F%B0%E7%9A%84%E6%90%AD%E5%BB%BA%E6%99%BA%E8%83%BD%E4%BD%93/><div class=article-details><h2 class=article-title>基于低代码平台的搭建智能体</h2></div></a></article><article><a href=/p/%E7%BB%8F%E5%85%B8%E6%99%BA%E8%83%BD%E4%BD%93%E8%8C%83%E5%BC%8F/><div class=article-details><h2 class=article-title>经典智能体范式</h2></div></a></article><article><a href=/p/%E6%99%BA%E8%83%BD%E4%BD%93%E5%8F%91%E5%B1%95%E7%AE%80%E5%8F%B2/><div class=article-details><h2 class=article-title>智能体发展简史</h2></div></a></article></div></div></aside><div class=disqus-container><div id=disqus_thread></div><script>window.disqus_config=function(){},function(){if(["localhost","127.0.0.1"].indexOf(window.location.hostname)!=-1){document.getElementById("disqus_thread").innerHTML="Disqus comments not available by default when the website is previewed locally.";return}var t=document,e=t.createElement("script");e.async=!0,e.src="//hugo-theme-stack.disqus.com/embed.js",e.setAttribute("data-timestamp",+new Date),(t.head||t.body).appendChild(e)}()</script><noscript>Please enable JavaScript to view the <a href=https://disqus.com/?ref_noscript>comments powered by Disqus.</a></noscript><a href=https://disqus.com class=dsq-brlink>comments powered by <span class=logo-disqus>Disqus</span></a></div><style>.disqus-container{background-color:var(--card-background);border-radius:var(--card-border-radius);box-shadow:var(--shadow-l1);padding:var(--card-padding)}</style><script>window.addEventListener("onColorSchemeChange",e=>{typeof DISQUS=="object"&&DISQUS.reset({reload:!0})})</script><footer class=site-footer><section class=copyright>&copy;
+2020 -
+2026 hanguangwu</section><section class=powerby>使用 <a href=https://gohugo.io/ target=_blank rel=noopener>Hugo</a> 构建<br>主题 <b><a href=https://github.com/CaiJimmy/hugo-theme-stack target=_blank rel=noopener data-version=3.30.0>Stack</a></b> 由 <a href=https://jimmycai.com target=_blank rel=noopener>Jimmy</a> 设计</section></footer><div class=pswp tabindex=-1 role=dialog aria-hidden=true><div class=pswp__bg></div><div class=pswp__scroll-wrap><div class=pswp__container><div class=pswp__item></div><div class=pswp__item></div><div class=pswp__item></div></div><div class="pswp__ui pswp__ui--hidden"><div class=pswp__top-bar><div class=pswp__counter></div><button class="pswp__button pswp__button--close" title="Close (Esc)"></button>
+<button class="pswp__button pswp__button--share" title=Share></button>
+<button class="pswp__button pswp__button--fs" title="Toggle fullscreen"></button>
+<button class="pswp__button pswp__button--zoom" title="Zoom in/out"></button><div class=pswp__preloader><div class=pswp__preloader__icn><div class=pswp__preloader__cut><div class=pswp__preloader__donut></div></div></div></div></div><div class="pswp__share-modal pswp__share-modal--hidden pswp__single-tap"><div class=pswp__share-tooltip></div></div><button class="pswp__button pswp__button--arrow--left" title="Previous (arrow left)">
+</button>
+<button class="pswp__button pswp__button--arrow--right" title="Next (arrow right)"></button><div class=pswp__caption><div class=pswp__caption__center></div></div></div></div></div><script src=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.js integrity="sha256-ePwmChbbvXbsO02lbM3HoHbSHTHFAeChekF1xKJdleo=" crossorigin=anonymous defer></script><script src=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe-ui-default.min.js integrity="sha256-UKkzOn/w1mBxRmLLGrSeyB4e1xbrp4xylgAWb3M42pU=" crossorigin=anonymous defer></script><link rel=stylesheet href=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/default-skin/default-skin.min.css crossorigin=anonymous><link rel=stylesheet href=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.css crossorigin=anonymous></main></div><script src=https://cdn.jsdelivr.net/npm/node-vibrant@3.1.6/dist/vibrant.min.js integrity="sha256-awcR2jno4kI5X0zL8ex0vi2z+KMkF24hUW8WePSA9HM=" crossorigin=anonymous></script><script type=text/javascript src=/ts/main.1e9a3bafd846ced4c345d084b355fb8c7bae75701c338f8a1f8a82c780137826.js defer></script><script>(function(){const e=document.createElement("link");e.href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap",e.type="text/css",e.rel="stylesheet",document.head.appendChild(e)})()</script></body></html>
